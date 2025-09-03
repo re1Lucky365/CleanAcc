@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  cleanacc-bot:
+    build: .
+    container_name: cleanacc-bot
+    restart: unless-stopped
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - API_ID=${API_ID}
+      - API_HASH=${API_HASH}
+      - ADMIN_IDS=${ADMIN_IDS}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - DATABASE_PATH=/app/data/bot_database.db
+      - SESSIONS_DIR=/app/data/sessions
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      - redis
+    networks:
+      - cleanacc-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: cleanacc-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes ${REDIS_PASSWORD:+--requirepass $REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    networks:
+      - cleanacc-network
+    ports:
+      - "6379:6379"
+
+  # Optional: Redis monitoring
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: cleanacc-redis-ui
+    restart: unless-stopped
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - cleanacc-network
+    profiles:
+      - monitoring
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  cleanacc-network:
+    driver: bridge
